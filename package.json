@@ -1,8 +1,8 @@
 {
   "name": "voice-relay",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "スマホで入力したテキストを E2E 暗号化して ntfy 経由で PC に届ける",
+  "description": "スマホで入力したテキストを E2E 暗号化して PC に届ける",
   "type": "module",
   "license": "MIT",
   "engines": {

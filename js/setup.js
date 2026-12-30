@@ -5,11 +5,30 @@ import { qrMatrix } from './qr.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SESSION_KEY = 'voice-relay:pairing';
+// 中継サーバーの URL は秘密ではないので、次にペアを作るときのために覚えておく
+const SERVER_KEY = 'voice-relay:server';
 
 ensureTopLevel();
 
-/** @type {import('./pairing.js').Pairing} */
+const serverEl = /** @type {HTMLInputElement} */ ($('server'));
+
+/** 中継サーバーが決まるまで server は既定（ntfy.sh）のままで、QR コードは出さない
+ * @type {import('./pairing.js').Pairing} */
 let pairing = { secret: generateSecret(), server: DEFAULT_SERVER };
+
+/** @param {string} input */
+function parseServer(input) {
+  const server = normalizeServer(input);
+  if (server === DEFAULT_SERVER) throw new Error('ntfy.sh は Web ページからの送信を受け付けないため、使えません');
+  return server;
+}
+
+try {
+  const saved = localStorage.getItem(SERVER_KEY);
+  if (saved) pairing.server = parseServer(saved);
+} catch {
+  // 保存できない環境や、壊れた値のときは入力してもらう
+}
 
 /** @param {string} text */
 function renderQr(text) {
@@ -39,12 +58,15 @@ function renderQr(text) {
 }
 
 async function render() {
+  const ready = pairing.server !== DEFAULT_SERVER;
+  $('pairing').hidden = !ready;
+  if (!ready) return;
   const sendUrl = buildPageUrl(new URL('send.html', location.href).href, pairing);
   const receiveUrl = buildPageUrl(new URL('receive.html', location.href).href, pairing);
   renderQr(sendUrl);
   $('send-url').textContent = sendUrl;
   $('receive-url').textContent = receiveUrl;
-  /** @type {HTMLInputElement} */ ($('server')).value = pairing.server;
+  serverEl.value = pairing.server;
   const { topic } = await deriveSession(pairing.secret);
   $('pair-code').textContent = pairCode(topic);
 }
@@ -84,9 +106,14 @@ addEventListener('pageshow', (e) => {
 $('apply-server').addEventListener('click', async () => {
   const status = $('server-status');
   try {
-    pairing = { ...pairing, server: normalizeServer(/** @type {HTMLInputElement} */ ($('server')).value || DEFAULT_SERVER) };
+    pairing = { ...pairing, server: parseServer(serverEl.value) };
     await render();
-    setStatus(status, 'サーバーを変更しました。QR コードと URL も更新されています。', 'ok');
+    try {
+      localStorage.setItem(SERVER_KEY, pairing.server);
+    } catch {
+      // 保存できなくても動作はする
+    }
+    setStatus(status, '設定しました。次の手順に進んでください。', 'ok');
   } catch (e) {
     setStatus(status, e instanceof Error ? e.message : String(e), 'error');
   }
@@ -95,7 +122,7 @@ $('apply-server').addEventListener('click', async () => {
 $('regenerate').addEventListener('click', async () => {
   pairing = { ...pairing, secret: generateSecret() };
   await render();
-  setStatus($('server-status'), '新しい秘密を作りました。', 'ok');
+  setStatus($('regenerate-status'), '新しい秘密を作りました。', 'ok');
 });
 
 render().catch((e) => {

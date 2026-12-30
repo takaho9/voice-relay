@@ -50,7 +50,7 @@ except ImportError:
     sys.exit(1)
 
 # このファイルのバージョン。更新したら version.json と package.json も同じ値にする（テストで確認している）
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 
 # アップデートの確認先（GitHub Pages で公開している version.json）。フォークした場合は書き換えるか、
 # 環境変数 VOICE_RELAY_PAGES_URL で指定する
@@ -143,19 +143,19 @@ def normalize_server(value):
     host = (u.hostname or '')
     local = host in ('localhost', '127.0.0.1')
     if not (u.scheme == 'https' or (u.scheme == 'http' and local)) or not host:
-        raise ValueError('ntfy サーバーは https:// の URL にしてください')
+        raise ValueError('中継サーバーは https:// の URL にしてください')
     if u.username or u.password or u.query or u.fragment:
-        raise ValueError('ntfy サーバーの URL にユーザー名・クエリ・# は含められません')
+        raise ValueError('中継サーバーの URL にユーザー名・クエリ・# は含められません')
     if any(ch.isspace() or ord(ch) < 0x20 for ch in str(value).strip()):
-        raise ValueError('ntfy サーバーの URL が不正です')
+        raise ValueError('中継サーバーの URL が不正です')
     segments = u.path.split('/')
     if '.' in segments or '..' in segments:
-        raise ValueError('ntfy サーバーの URL が不正です')
+        raise ValueError('中継サーバーの URL が不正です')
     try:
         port = u.port
         host = host.encode('idna').decode('ascii')
     except (ValueError, UnicodeError):
-        raise ValueError('ntfy サーバーの URL が不正です')
+        raise ValueError('中継サーバーの URL が不正です')
     # JS の URL と同じく、既定のポートは省き、パスはパーセントエンコードする（ペアリングの s= を一致させるため）
     if port == {'https': 443, 'http': 80}[u.scheme]:
         port = None
@@ -375,13 +375,13 @@ class NtfyError(Exception):
 
 def _error_for_status(status):
     if status == 429:
-        return NtfyError('rate', 'ntfy のレート制限に達しました（429）。同じネットワークの他の利用者と上限を共有している'
-                                 '可能性があります。しばらく待つか、モバイル回線に切り替えるか、自前の ntfy サーバーを使ってください。')
+        return NtfyError('rate', '中継サーバーの回数制限に達しました（429）。しばらく待ってください。'
+                                 'ntfy.sh の場合は、同じネットワークの他の利用者と上限を共有しています。')
     if status == 413:
-        return NtfyError('too-large', 'メッセージが ntfy のサイズ上限を超えました（413）。')
+        return NtfyError('too-large', 'メッセージが中継サーバーのサイズ上限を超えました（413）。')
     if status in (401, 403):
-        return NtfyError('forbidden', 'ntfy サーバーにアクセスが拒否されました（{}）。'.format(status))
-    return NtfyError('http', 'ntfy サーバーがエラーを返しました（HTTP {}）。'.format(status))
+        return NtfyError('forbidden', '中継サーバーにアクセスが拒否されました（{}）。'.format(status))
+    return NtfyError('http', '中継サーバーがエラーを返しました（HTTP {}）。'.format(status))
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -392,6 +392,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _opener = urllib.request.build_opener(_NoRedirect)
+# Cloudflare は Python-urllib の既定の User-Agent を拒否する（403、error code 1010）
+_opener.addheaders = [('User-Agent', 'voice-relay')]
 
 
 def topic_url(server, topic):
@@ -407,7 +409,7 @@ def publish(server, topic, body):
     except urllib.error.HTTPError as e:
         raise _error_for_status(e.code)
     except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError):
-        raise NtfyError('network', 'ntfy サーバーに接続できませんでした。通信状態を確認してください。')
+        raise NtfyError('network', '中継サーバーに接続できませんでした。通信状態を確認してください。')
 
 
 def subscribe(server, topic, on_message, on_state, since='10m', idle_timeout=90):
@@ -428,7 +430,7 @@ def subscribe(server, topic, on_message, on_state, since='10m', idle_timeout=90)
                         break
                     if len(line) > MAX_LINE_BYTES:
                         # 改行のない巨大なデータを送り続けるサーバーでメモリを使い果たさないよう切断する
-                        raise NtfyError('http', 'ntfy サーバーから想定外に大きなデータが届いたため切断しました。')
+                        raise NtfyError('http', '中継サーバーから想定外に大きなデータが届いたため切断しました。')
                     line = line.strip()
                     if not line:
                         continue
@@ -445,7 +447,7 @@ def subscribe(server, topic, on_message, on_state, since='10m', idle_timeout=90)
         except NtfyError as e:
             error = e
         except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
-            error = NtfyError('network', 'ntfy サーバーとの接続が切れました。再接続します。')
+            error = NtfyError('network', '中継サーバーとの接続が切れました。再接続します。')
         wait = max(backoff, 60) if error is not None and error.kind == 'rate' else backoff
         on_state('retrying', error, wait)
         time.sleep(wait)

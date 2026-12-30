@@ -1,7 +1,7 @@
 import { MAX_PARTS, MessageTooLongError, countParts, deriveSession, sealText } from './crypto.js';
 import { $, ensureTopLevel, formatTime, lockConnectSrc, setStatus } from './page.js';
 import { NtfyError, publish } from './ntfy.js';
-import { pairCode, parsePairing } from './pairing.js';
+import { DEFAULT_SERVER, pairCode, parsePairing } from './pairing.js';
 
 // 送信ページは秘密を URL のフラグメントに置いたままにする（ブックマークして使うため）。
 // フラグメントはサーバーへのリクエストにも Referer にも含まれない。
@@ -13,17 +13,26 @@ const sendBtn = /** @type {HTMLButtonElement} */ ($('send'));
 const statusEl = $('status');
 const counterEl = $('counter');
 
+/** @param {string} message @returns {never} */
+function stop(message) {
+  lockConnectSrc(null);
+  textEl.disabled = true;
+  const err = $('setup-error');
+  err.textContent = message;
+  err.hidden = false;
+  throw new Error('送信できる状態ではありません');
+}
+
 /** @type {import('./pairing.js').Pairing} */
 let pairing;
 try {
   pairing = parsePairing(location.hash);
 } catch {
-  lockConnectSrc(null);
-  textEl.disabled = true;
-  const err = $('setup-error');
-  err.textContent = 'このページはセットアップページで作った QR コード（URL）から開いてください。';
-  err.hidden = false;
-  throw new Error('ペアリング情報がありません');
+  stop('このページはセットアップページで作った QR コード（URL）から開いてください。');
+}
+if (pairing.server === DEFAULT_SERVER) {
+  stop('ntfy.sh が Web ページからの送信を受け付けなくなったため、このページからは送れません。' +
+    'セットアップページで自分の中継サーバーを設定し、QR コードを読み取り直してください。');
 }
 lockConnectSrc(pairing.server);
 
@@ -32,7 +41,7 @@ $('pair-info').textContent = `${new URL(pairing.server).host} · ${pairCode(sess
 
 // 送信モード
 // - auto（既定）: 入力が止まってから少し待って自動で送る。音声入力キーボードは文章をまとめて入れるので、
-//   話し終えた直後に送られる。1 文字ごとに送ると ntfy の上限（1 日 250 通など）をすぐ使い切るため待ち時間を置く
+//   話し終えた直後に送られる。1 文字ごとに送ると 中継の回数制限にすぐ達するため待ち時間を置く
 // - manual: 送信ボタン（または Ctrl+Enter）を押したときだけ送る
 // モードと待ち時間はこの端末の localStorage に保存する（秘密ではない表示上の設定だけ）
 const MODE_KEY = 'voice-relay:send-mode';

@@ -1,4 +1,4 @@
-// ntfy との通信（送信と購読）。ブラウザと Node の両方で使う。
+// 中継サーバー（worker/ の中継、または ntfy）との通信（送信と購読）。ブラウザと Node の両方で使う。
 // 購読は JSON ストリーム（GET /<topic>/json）を fetch で読む。
 // EventSource と違って HTTP ステータス（429 など）が分かるので、エラーを具体的に表示できる。
 //
@@ -32,17 +32,17 @@ function errorForStatus(status) {
     case 429:
       return new NtfyError(
         'rate',
-        'ntfy のレート制限に達しました（429）。同じネットワークの他の利用者と上限を共有している可能性があります。' +
-          'しばらく待つか、モバイル回線に切り替えるか、自前の ntfy サーバーを使ってください。',
+        '中継サーバーの回数制限に達しました（429）。しばらく待ってください。' +
+          'ntfy.sh の場合は、同じネットワークの他の利用者と上限を共有しています。',
         status,
       );
     case 413:
-      return new NtfyError('too-large', 'メッセージが ntfy のサイズ上限を超えました（413）。', status);
+      return new NtfyError('too-large', 'メッセージが中継サーバーのサイズ上限を超えました（413）。', status);
     case 401:
     case 403:
-      return new NtfyError('forbidden', `ntfy サーバーにアクセスが拒否されました（${status}）。`, status);
+      return new NtfyError('forbidden', `中継サーバーにアクセスが拒否されました（${status}）。`, status);
     default:
-      return new NtfyError('http', `ntfy サーバーがエラーを返しました（HTTP ${status}）。`, status);
+      return new NtfyError('http', `中継サーバーがエラーを返しました（HTTP ${status}）。`, status);
   }
 }
 
@@ -76,7 +76,7 @@ export async function publish(server, topic, body, opts = {}) {
     });
   } catch (e) {
     if (opts.signal?.aborted) throw e;
-    throw new NtfyError('network', 'ntfy サーバーに接続できませんでした。通信状態を確認してください。');
+    throw new NtfyError('network', '中継サーバーに接続できませんでした。通信状態を確認してください。');
   }
   if (!res.ok) throw errorForStatus(res.status);
 }
@@ -153,13 +153,13 @@ export async function subscribe(server, topic, opts) {
         }
         // 改行のないまま巨大なデータを送り続けるサーバーでメモリを使い果たさないよう、1 行の長さを制限する
         if (buf.length > MAX_LINE_CHARS) {
-          throw new NtfyError('http', 'ntfy サーバーから想定外に大きなデータが届いたため切断しました。');
+          throw new NtfyError('http', '中継サーバーから想定外に大きなデータが届いたため切断しました。');
         }
       }
     } catch (e) {
       if (e instanceof NtfyError) error = e;
       else if (!signal.aborted) {
-        error = new NtfyError('network', 'ntfy サーバーとの接続が切れました。再接続します。');
+        error = new NtfyError('network', '中継サーバーとの接続が切れました。再接続します。');
       }
     } finally {
       clearTimeout(idleTimer);

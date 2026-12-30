@@ -15,12 +15,24 @@
   <h1>voice-relay</h1>
   <p class="lead">スマホで入力した（話した）テキストを、暗号化してこの PC に届けます。</p>
   <p class="muted">秘密はこのブラウザの中だけで作られ、どこにも送信・保存されません。
-    <b>このページを再読み込みすると別のペアに作り直される</b>ので、手順 1〜2 はこの画面のまま進めてください。</p>
+    <b>このページを再読み込みすると別のペアに作り直される</b>ので、手順 2〜3 はこの画面のまま進めてください。</p>
 
   <noscript><p class="warn">JavaScript を有効にしてください。</p></noscript>
 
   <section class="card step">
-    <h2><span class="num">1</span>スマホで QR コードを読み取る</h2>
+    <h2><span class="num">1</span>自分の中継サーバーを設定する</h2>
+    <label for="server">中継サーバーの URL</label>
+    <div class="row">
+      <input type="url" id="server" placeholder="https://voice-relay.….workers.dev" spellcheck="false" autocomplete="off">
+      <button type="button" class="primary" id="apply-server">設定</button>
+    </div>
+    <p class="status" id="server-status" aria-live="polite"></p>
+    <p class="muted">まだない場合は、<a href="https://github.com/takaho9/voice-relay#中継サーバーを用意する" rel="noreferrer">中継サーバーを用意する手順</a>で、無料の Cloudflare アカウントに 1 度だけ作ってください。</p>
+  </section>
+
+  <div id="pairing" hidden>
+  <section class="card step">
+    <h2><span class="num">2</span>スマホで QR コードを読み取る</h2>
     <div id="qr" aria-label="送信ページの QR コード"></div>
     <p>開いたページを<b>ホーム画面に追加</b>（またはブックマーク）してください。次回からはそこから送れます。</p>
     <p class="muted">確認コード <span id="pair-code" class="mono"></span> — スマホの画面右上にも同じコードが出ていれば OK です。</p>
@@ -33,7 +45,7 @@
   </section>
 
   <section class="card step">
-    <h2><span class="num">2</span>この PC での受け取り方を選ぶ</h2>
+    <h2><span class="num">3</span>この PC での受け取り方を選ぶ</h2>
 
     <div class="choice">
       <h3>A. 42 の PC：カーソルのある入力欄に自動で入力する（おすすめ）</h3>
@@ -69,22 +81,18 @@ python3 ~/voice-relay/cli/voice_relay.py service install --type</pre>
   </section>
 
   <section class="card step">
-    <h2><span class="num">3</span>スマホから送ってみる</h2>
+    <h2><span class="num">4</span>スマホから送ってみる</h2>
     <p>スマホで話します（入力が止まると自動で送信されます。画面上部で「手動送信」に切り替えることもできます）。PC に届けば完了です。A を選んだ場合、このページはもう閉じて構いません。</p>
     <p class="muted">パスワードなどの機密は送らないでください。試験中など外部との通信が禁止されている場面では使わないでください。</p>
   </section>
 
   <details class="card">
-    <summary>詳細設定（ntfy サーバーの変更・ペアの作り直し）</summary>
-    <label for="server">ntfy サーバー（自前でホストしている場合に変更）</label>
-    <div class="row">
-      <input type="url" id="server" spellcheck="false" autocomplete="off">
-      <button type="button" id="apply-server">適用</button>
-    </div>
-    <p class="status" id="server-status" aria-live="polite"></p>
+    <summary>ペアを作り直す</summary>
     <div class="row"><button type="button" id="regenerate">ペアを作り直す</button></div>
+    <p class="status" id="regenerate-status" aria-live="polite"></p>
     <p class="muted">作り直すと、以前の送信ページ（ブックマーク）は使えなくなります。</p>
   </details>
+  </div>
 
   <p class="muted"><a href="https://github.com/takaho9/voice-relay#readme" rel="noreferrer">使い方の詳細・仕組み・注意事項（README）</a></p>
 </main>

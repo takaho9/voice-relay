@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "voice-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // トピック名や通信の記録を残さない
+  "observability": { "enabled": false },
+  "vars": {
+    // 送信・受信ページを置いたサイト（空白区切りで複数可）。フォークした場合は自分のものに書き換える
+    "ALLOWED_ORIGINS": "https://takaho9.github.io"
+  },
+  "durable_objects": { "bindings": [{ "name": "TOPICS", "class_name": "Topic" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Topic"] }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "8216", "simple": { "limit": 60, "period": 60 } }]
+}

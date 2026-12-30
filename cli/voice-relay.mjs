@@ -34,7 +34,7 @@ const USAGE = `使い方: node cli/voice-relay.mjs <コマンド> [オプショ�
 
 オプション:
   --secret-file <path>  秘密の保存先（既定: ~/.config/voice-relay/secret）
-  --server <url>        setup: ntfy サーバー（既定: ${DEFAULT_SERVER}）
+  --server <url>        setup: 中継サーバー（README の「中継サーバーを用意する」で作った URL）
   --pages <url>         setup: 送信ページを置いた URL（既定: ${DEFAULT_PAGES_URL}）
   --force               setup/import: 既存の秘密を上書きする
   --show-url            setup: QR コードに加えて送信用 URL も表示する
@@ -262,7 +262,9 @@ async function obtainPairing(secretFile) {
 }
 
 async function cmdSetup(opts) {
-  const server = normalizeServer(opts.server ?? DEFAULT_SERVER);
+  if (!opts.server) fail('--server で中継サーバーの URL を指定してください（README の「中継サーバーを用意する」）。');
+  const server = normalizeServer(opts.server);
+  if (server === DEFAULT_SERVER) fail('ntfy.sh は Web ページからの送信を受け付けないため、使えません。');
   const pages = opts.pages ?? process.env.VOICE_RELAY_PAGES_URL ?? DEFAULT_PAGES_URL;
   const pairing = { secret: generateSecret(), server };
   await saveSecret(opts.secretFile, pairing, opts.force);

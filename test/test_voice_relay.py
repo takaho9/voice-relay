@@ -1,10 +1,12 @@
 """cli/voice_relay.py のテスト。 python3 -m unittest discover -s test -v"""
 
+import http.server
 import hashlib
 import hmac
 import json
 import os
 import sys
+import threading
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cli'))
@@ -288,6 +290,48 @@ class UpdateCheckTest(unittest.TestCase):
         for bad in ('1.2.3.4', 'v1.2', '1.2.x', '', None, 1, '1.2.3\n'):
             self.assertIsNone(v._version_tuple_strict(bad), repr(bad))
         self.assertEqual(v._version_tuple_strict('2'), (2, 0, 0))
+
+
+class HttpTest(unittest.TestCase):
+    def test_does_not_send_default_user_agent(self):
+        """Cloudflare は Python-urllib を名乗る接続を拒否するので、送信・購読の両方で別の名前を使う。"""
+        seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers['Content-Length']))
+                self.reply(b'{}')
+
+            def do_GET(self):
+                self.reply(b'{"event":"message","id":"a1","message":"AAAA"}\n')
+
+            def reply(self, body):
+                seen.append((self.command, self.headers['User-Agent']))
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        class Stop(Exception):
+            pass
+
+        def stop(_body):
+            raise Stop
+
+        server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            url = 'http://127.0.0.1:{}'.format(server.server_port)
+            v.publish(url, 'topic', 'AAAA')
+            with self.assertRaises(Stop):
+                v.subscribe(url, 'topic', stop, lambda *a: None)
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(seen, [('POST', 'voice-relay'), ('GET', 'voice-relay')])
 
 
 class VersionTest(unittest.TestCase):

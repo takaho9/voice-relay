@@ -1,6 +1,7 @@
 // ペアリング情報（マスターシークレット + ntfy サーバー URL）の読み書き。
 // URL ではフラグメント（# 以降）にだけ載せる: #k=<秘密>&s=<サーバー>
-// s は既定サーバーのときは省略する。
+// s は既定サーバーのときは省略する。既定が ntfy.sh なのは、以前に作った URL と秘密ファイルを読めるようにするため
+// （ntfy.sh は Web ページからの送信を拒否するので、送信ページでは使えない）。
 // エラーメッセージには入力値を含めない（秘密が漏れないように）。
 
 import { SECRET_BYTES, decodeBase64url, encodeBase64url } from './crypto.js';
@@ -19,14 +20,14 @@ export function normalizeServer(input) {
   try {
     u = new URL(String(input).trim());
   } catch {
-    throw new Error('ntfy サーバーの URL が不正です');
+    throw new Error('中継サーバーの URL が不正です');
   }
   const local = ['localhost', '127.0.0.1'].includes(u.hostname);
   if (!(u.protocol === 'https:' || (u.protocol === 'http:' && local))) {
-    throw new Error('ntfy サーバーは https:// の URL にしてください');
+    throw new Error('中継サーバーは https:// の URL にしてください');
   }
   if (u.username || u.password || u.search || u.hash) {
-    throw new Error('ntfy サーバーの URL にユーザー名・クエリ・# は含められません');
+    throw new Error('中継サーバーの URL にユーザー名・クエリ・# は含められません');
   }
   return (u.origin + u.pathname).replace(/\/+$/, '');
 }
